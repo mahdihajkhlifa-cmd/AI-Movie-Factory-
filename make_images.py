@@ -66,21 +66,38 @@ def generate_image(prompt, output_path):
         print(error.read().decode("utf-8", errors="replace"))
         raise
 
+    except Exception as error:
+        print("Image generation failed:", error)
+        raise
+
+
 with open("output/story.json", encoding="utf-8") as file:
     story = json.load(file)
 
 scenes = story.get("scenes", [])
 
 if not scenes:
-    raise ValueError("No scenes found")
+    raise ValueError("No scenes found in story.json")
 
-scene = scenes[0]
+os.makedirs("output/images", exist_ok=True)
 
-prompt = (
-    scene["description"]
-    + ", cheerful science fiction, cute friendly robot, "
-    "colorful futuristic world, high quality 3D animation, "
-    "cinematic lighting, vertical composition"
-)
+for scene in scenes:
+    number = scene["number"]
+    description = scene["description"]
 
-generate_image(prompt, "output/images/scene_1.png")
+    prompt = (
+        description
+        + ", cute friendly little robot, "
+        "consistent 3D animated movie style, "
+        "beautiful colorful environment, "
+        "cinematic lighting, detailed scene, "
+        "vertical 9:16 composition, high quality"
+    )
+
+    output_path = f"output/images/scene_{number}.png"
+
+    print(f"Generating scene {number}/{len(scenes)}...")
+
+    generate_image(prompt, output_path)
+
+print("All scenes generated successfully!")
