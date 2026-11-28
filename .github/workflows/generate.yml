@@ -7,6 +7,7 @@ on:
     paths:
       - 'make_movie.py'
       - 'make_prompts.py'
+      - 'make_images.py'
       - '.github/workflows/generate.yml'
 
 jobs:
@@ -28,8 +29,12 @@ jobs:
       - name: Create image prompts
         run: python make_prompts.py
 
+      - name: Generate first image
+        run: python make_images.py
+
       - name: Save results
         uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: AI-Movie-Results
           path: output/
