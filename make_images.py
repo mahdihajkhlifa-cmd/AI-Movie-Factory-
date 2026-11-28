@@ -16,6 +16,28 @@ URL = (
     f"{ACCOUNT_ID}/ai/run/{MODEL}"
 )
 
+# الشخصية الرئيسية: نفس المواصفات في جميع المشاهد
+CHARACTER = """
+The exact same main character in every image:
+a cute small 3D cartoon robot,
+round sky-blue metal body,
+large white face screen,
+two big bright cyan eyes,
+one short antenna with a yellow ball on top,
+small orange backpack,
+short rounded arms and legs,
+friendly expressive face.
+Never change its colors, body shape, face, antenna,
+backpack or proportions.
+"""
+
+STYLE = """
+High quality 3D animated family movie style,
+soft cinematic lighting, colorful environment,
+beautiful detailed textures, expressive character,
+vertical portrait composition, 9:16 framing.
+"""
+
 def generate_image(prompt, output_path):
     boundary = "----AI" + uuid.uuid4().hex
 
@@ -85,14 +107,20 @@ for scene in scenes:
     number = scene["number"]
     description = scene["description"]
 
-    prompt = (
-        description
-        + ", cute friendly little robot, "
-        "consistent 3D animated movie style, "
-        "beautiful colorful environment, "
-        "cinematic lighting, detailed scene, "
-        "vertical 9:16 composition, high quality"
-    )
+    prompt = f"""
+    {CHARACTER}
+
+    SCENE:
+    {description}
+
+    IMPORTANT:
+    Show the same blue robot described above.
+    Keep its appearance identical across all scenes.
+    Change only its action, expression, pose and surroundings
+    according to the scene description.
+
+    {STYLE}
+    """
 
     output_path = f"output/images/scene_{number}.png"
 
