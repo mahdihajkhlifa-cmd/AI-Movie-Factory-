@@ -25,6 +25,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ffmpeg
 
+      - name: Install Edge TTS
+        run: pip install edge-tts
+
       - name: Generate story
         run: python make_movie.py
 
@@ -39,6 +42,12 @@ jobs:
 
       - name: Create cartoon video
         run: python make_video.py
+
+      - name: Add narration
+        run: python make_audio.py
+
+      - name: Add cartoon music
+        run: python make_music.py
 
       - name: Upload results
         uses: actions/upload-artifact@v4
