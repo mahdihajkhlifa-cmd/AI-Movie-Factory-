@@ -1,141 +1,86 @@
 
-import json
 import os
-import time
+import json
+import base64
 import urllib.request
 import urllib.error
+import uuid
 
-BASE = "https://aihorde.net/api/v2"
+ACCOUNT_ID = os.environ["CLOUDFLARE_ACCOUNT_ID"]
+API_TOKEN = os.environ["CLOUDFLARE_API_TOKEN"]
 
-HEADERS = {
-    "apikey": "0000000000",
-    "Client-Agent": "AI-Movie-Factory:1.0:GitHub",
-    "Content-Type": "application/json"
-}
+MODEL = "@cf/black-forest-labs/flux-2-klein-4b"
 
-OUTPUT_DIR = "output/images"
-os.makedirs(OUTPUT_DIR, exist_ok=True)
+URL = (
+    f"https://api.cloudflare.com/client/v4/accounts/"
+    f"{ACCOUNT_ID}/ai/run/{MODEL}"
+)
 
+def generate_image(prompt, output_path):
+    boundary = "----AI" + uuid.uuid4().hex
 
-def request_json(url, data=None):
-    body = json.dumps(data).encode("utf-8") if data is not None else None
+    fields = {
+        "prompt": prompt,
+        "width": "768",
+        "height": "1024"
+    }
 
-    req = urllib.request.Request(
-        url,
+    parts = []
+
+    for name, value in fields.items():
+        parts.append(
+            f"--{boundary}\r\n"
+            f'Content-Disposition: form-data; name="{name}"\r\n'
+            f"\r\n{value}\r\n"
+        )
+
+    parts.append(f"--{boundary}--\r\n")
+    body = "".join(parts).encode("utf-8")
+
+    request = urllib.request.Request(
+        URL,
         data=body,
-        headers=HEADERS,
-        method="POST" if data is not None else "GET"
+        headers={
+            "Authorization": f"Bearer {API_TOKEN}",
+            "Content-Type": f"multipart/form-data; boundary={boundary}"
+        },
+        method="POST"
     )
 
     try:
-        with urllib.request.urlopen(req, timeout=90) as response:
-            return json.loads(response.read().decode("utf-8"))
+        with urllib.request.urlopen(request, timeout=240) as response:
+            result = json.loads(response.read().decode("utf-8"))
 
-    except urllib.error.HTTPError as error:
-        details = error.read().decode("utf-8", errors="replace")
-        print("AI HORDE ERROR CODE:", error.code)
-        print("AI HORDE RESPONSE:", details)
-        raise
-
-
-def main():
-    with open("output/story.json", encoding="utf-8") as file:
-        story = json.load(file)
-
-    scenes = story.get("scenes", [])
-
-    if not scenes:
-        raise ValueError("No scenes found in output/story.json")
-
-    scene = scenes[0]
-
-    description = scene.get("description", "")
-    if not description:
-        raise ValueError("The first scene has no description")
-
-    prompt = (
-        description
-        + ", cheerful science fiction, cute friendly robot, "
-        "colorful futuristic world, high quality 3D animation, "
-        "cinematic lighting, vertical composition, family friendly"
-    )
-
-    print("Sending image request...")
-
-    job = request_json(
-        BASE + "/generate/async",
-        {
-            "prompt": prompt,
-            "params": {
-                "width": 512,
-                "height": 768,
-                "steps": 20,
-                "n": 1
-            },
-            "allow_downgrade": True,
-            "nsfw": False,
-            "censor_nsfw": True,
-            "r2": True
-        }
-    )
-
-    job_id = job.get("id")
-
-    if not job_id:
-        raise RuntimeError("No job ID returned: " + str(job))
-
-    print("Job ID:", job_id)
-
-    for attempt in range(60):
-        time.sleep(10)
-
-        status = request_json(
-            BASE + "/generate/check/" + job_id
-        )
-
-        print("Waiting...", attempt + 1, "/60")
-
-        if status.get("faulted"):
-            raise RuntimeError("Image generation failed: " + str(status))
-
-        if status.get("done"):
-            break
-    else:
-        raise TimeoutError("Image generation took too long")
-
-    result = request_json(
-        BASE + "/generate/status/" + job_id
-    )
-
-    generations = result.get("generations", [])
-
-    if not generations:
-        raise RuntimeError("No generated image found: " + str(result))
-
-    image_data = generations[0].get("img")
-
-    if not image_data:
-        raise RuntimeError("Image URL/data is missing")
-
-    output_path = os.path.join(OUTPUT_DIR, "scene_1.png")
-
-    if image_data.startswith("http://") or image_data.startswith("https://"):
-        image_request = urllib.request.Request(
-            image_data,
-            headers={"User-Agent": "AI-Movie-Factory"}
-        )
-
-        with urllib.request.urlopen(image_request, timeout=120) as response:
-            image_bytes = response.read()
-    else:
-        import base64
+        image_data = result["result"]["image"]
         image_bytes = base64.b64decode(image_data)
 
-    with open(output_path, "wb") as image_file:
-        image_file.write(image_bytes)
+        os.makedirs(os.path.dirname(output_path), exist_ok=True)
 
-    print("SUCCESS! Image saved:", output_path)
+        with open(output_path, "wb") as file:
+            file.write(image_bytes)
 
+        print("Image saved:", output_path)
 
-if __name__ == "__main__":
-    main()
+    except urllib.error.HTTPError as error:
+        print("Cloudflare error:", error.code)
+        print(error.read().decode("utf-8", errors="replace"))
+        raise
+
+with open("output/story.json", encoding="utf-8") as file:
+    story = json.load(file)
+
+scenes = story.get("scenes", [])
+
+if not scenes:
+    raise ValueError("No scenes found")
+
+scene = scenes[0]
+
+prompt = (
+    scene["description"]
+    + ", cheerful science fiction, cute friendly robot, "
+    "colorful futuristic world, high quality 3D animation, "
+    "cinematic lighting, vertical composition"
+)
+
+generate_image(prompt, "output/images/scene_1.png")
