@@ -1,3 +1,4 @@
+
 name: AI Movie Factory
 
 on:
@@ -5,6 +6,7 @@ on:
   push:
     paths:
       - 'make_movie.py'
+      - 'make_prompts.py'
       - '.github/workflows/generate.yml'
 
 jobs:
@@ -23,8 +25,11 @@ jobs:
       - name: Create story
         run: python make_movie.py
 
-      - name: Save story
+      - name: Create image prompts
+        run: python make_prompts.py
+
+      - name: Save results
         uses: actions/upload-artifact@v4
         with:
-          name: generated-story
-          path: output/story.json
+          name: AI-Movie-Results
+          path: output/
