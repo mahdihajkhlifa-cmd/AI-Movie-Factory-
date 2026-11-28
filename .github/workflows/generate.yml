@@ -1,40 +1,39 @@
 
-name: AI Movie Factory
+name: Generate AI Movie
 
 on:
   workflow_dispatch:
   push:
-    paths:
-      - 'make_movie.py'
-      - 'make_prompts.py'
-      - 'make_images.py'
-      - '.github/workflows/generate.yml'
+    branches:
+      - main
 
 jobs:
   generate:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Get project
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Setup Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: "3.11"
 
-      - name: Create story
+      - name: Generate story
         run: python make_movie.py
 
-      - name: Create image prompts
+      - name: Generate prompts
         run: python make_prompts.py
 
-      - name: Generate first image
+      - name: Generate images
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: python make_images.py
 
-      - name: Save results
+      - name: Upload results
         uses: actions/upload-artifact@v4
-        if: always()
         with:
           name: AI-Movie-Results
           path: output/
