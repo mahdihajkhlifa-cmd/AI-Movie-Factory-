@@ -20,6 +20,11 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
       - name: Generate story
         run: python make_movie.py
 
@@ -32,8 +37,12 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: python make_images.py
 
+      - name: Create cartoon video
+        run: python make_video.py
+
       - name: Upload results
         uses: actions/upload-artifact@v4
         with:
           name: AI-Movie-Results
           path: output/
+          if-no-files-found: error
